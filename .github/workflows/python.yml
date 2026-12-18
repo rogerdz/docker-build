@@ -35,6 +35,7 @@ jobs:
                 JSON+='{"version":"3.9","distro":"buster"},'
                 JSON+='{"version":"3.9","distro":"bullseye"},'
                 JSON+='{"version":"3.9","distro":"bookworm"},'
+                JSON+='{"version":"3.9","distro":"trixie"},'
                 ;;
               *)
                 echo "Unknown target: $t"; exit 1
