@@ -32,6 +32,7 @@ jobs:
                 JSON+='{"target":"php","distro":"buster","branch":"master"},'
                 JSON+='{"target":"php","distro":"bullseye","branch":"master"},'
                 JSON+='{"target":"php","distro":"bookworm","branch":"master"},'
+                JSON+='{"target":"php","distro":"trixie","branch":"master"},'
                 ;;
               node)
                 JSON+='{"target":"node","distro":"buster","branch":"node"},'
