@@ -1,0 +1,128 @@
+name: elasticsearch
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Elasticsearch version (vd: 8.19, 9.1 or *)"
+        required: true
+
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.set-matrix.outputs.versions }}
+    steps:
+      - name: Generate matrix
+        id: set-matrix
+        run: |
+          INPUT_VERSION="${{ github.event.inputs.version }}"
+
+          ALL_VERSIONS=(
+            5.6
+            6.8
+            7.4
+            7.5
+            7.6
+            7.7
+            7.8
+            7.9
+            7.10
+            7.11
+            7.12
+            7.13
+            7.14
+            7.15
+            7.16
+            7.17
+            8.3
+            8.4
+            8.5
+            8.6
+            8.7
+            8.8
+            8.9
+            8.10
+            8.11
+            8.12
+            8.13
+            8.14
+            8.15
+            8.16
+            8.17
+            8.18
+            8.19
+            9.0
+            9.1
+            9.2
+            9.3
+            9.4
+          )
+          if [ "$INPUT_VERSION" = "*" ]; then
+            VERSIONS=("${ALL_VERSIONS[@]}")
+          else
+            read -ra VERSIONS <<< "$INPUT_VERSION"
+          fi
+
+          VERSIONS_JSON=$(printf '%s\n' "${VERSIONS[@]}" | jq -R . | jq -s -c .)
+          echo "versions=$VERSIONS_JSON" >> $GITHUB_OUTPUT
+
+  build:
+    needs: docker-build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.docker-build.outputs.versions) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ secrets.DOCKER_REPO }}
+          token: ${{ secrets.GH_TOKEN }}
+          path: .
+          sparse-checkout: images
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login Docker Hub
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_ACCESS_TOKEN }}
+
+      - name: Increase swapfile
+        run: |
+          sudo swapoff -a
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          sudo swapon --show
+
+      - name: Set platforms
+        id: set-platform
+        run: |
+          v="${{ matrix.version }}"
+          case "$v" in
+            5.6|6.8|7.4|7.5|7.6|7.7)
+              echo "platforms=linux/amd64" >> $GITHUB_OUTPUT
+              ;;
+            *)
+              echo "platforms=linux/amd64,linux/arm64" >> $GITHUB_OUTPUT
+              ;;
+          esac
+
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        env:
+          DOCKER_BUILD_SUMMARY: false
+        with:
+          context: ./images/elasticsearch
+          file: ./images/elasticsearch/Dockerfile-${{ matrix.version }}
+          platforms: ${{ steps.set-platform.outputs.platforms }}
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/elasticsearch:${{ matrix.version }}
